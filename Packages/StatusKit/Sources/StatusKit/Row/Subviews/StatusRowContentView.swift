@@ -24,13 +24,15 @@ struct StatusRowContentView: View {
         StatusRowTranslateView(viewModel: viewModel)
       }
       if let poll = viewModel.finalStatus.poll {
+        let pollView = StatusPollView(poll: poll, status: viewModel.finalStatus)
+          .id("\(viewModel.client.id)-\(poll.id)")
         if #available(iOS 26.0, *) {
-          StatusPollView(poll: poll, status: viewModel.finalStatus)
+          pollView
             .padding()
             .glassEffect(.regular.tint(theme.tintColor.opacity(0.1)),
                          in: RoundedRectangle(cornerRadius: 8))
         } else {
-          StatusPollView(poll: poll, status: viewModel.finalStatus)
+          pollView
             .padding(.vertical)
         }
       }
