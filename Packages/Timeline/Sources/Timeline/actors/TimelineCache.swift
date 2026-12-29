@@ -1,9 +1,10 @@
 import Bodega
 import Models
-import NetworkClient
 import SwiftUI
 
 public actor TimelineCache {
+  static let maxCachedStatuses = 800
+
   private struct CachedTimelineItem: Codable {
     enum Kind: String, Codable { case status, gap }
 
@@ -59,12 +60,12 @@ public actor TimelineCache {
     } catch {}
   }
 
-  func set(items: [TimelineItem], client: String, filter: String) async {
+  func set(items: [TimelineItem], client: String, filter: String, anchorId: String?) async {
     guard items.contains(where: { $0.status != nil }) else { return }
     do {
       let engine = storageFor(client, filter)
-      try await engine.removeAllData()
-      let payload = try encoder.encode(prepareItemsForCaching(items))
+      let window = Self.limitedItems(items, limit: Self.maxCachedStatuses, anchorId: anchorId)
+      let payload = try encoder.encode(prepareItemsForCaching(window))
       try await engine.write([(CacheKey("items"), payload)])
     } catch {}
   }
@@ -72,40 +73,43 @@ public actor TimelineCache {
   func getItems(for client: String, filter: String) async -> [TimelineItem]? {
     let engine = storageFor(client, filter)
     do {
-      let storedData = await engine.readAllData()
-      guard let data = storedData.first else { return nil }
+      guard let data = await engine.read(key: CacheKey("items")) else { return nil }
       return try restoreItems(from: data)
     } catch {
       return nil
     }
   }
 
-  func setLatestSeenStatuses(_ statuses: [Status], for client: MastodonClient, filter: String) {
-    let statuses = statuses.sorted(by: { $0.createdAt.asDate > $1.createdAt.asDate })
-    if filter == "Home" {
-      UserDefaults.standard.set(statuses.map { $0.id }, forKey: "timeline-last-seen-\(client.id)")
-    } else {
-      UserDefaults.standard.set(
-        statuses.map { $0.id }, forKey: "timeline-last-seen-\(client.id)-\(filter)")
+  private nonisolated static func positionKey(client: String, filter: String) -> String {
+    let base = "timeline-last-seen-\(client)"
+    return filter == "Home" ? base : "\(base)-\(filter)"
+  }
+
+  nonisolated static func savePosition(
+    ids: [String], offset: CGFloat = 0, client: String, filter: String
+  ) {
+    let key = positionKey(client: client, filter: filter)
+    let defaults = UserDefaults.standard
+    defaults.set(ids, forKey: key)
+    if offset != 0 {
+      defaults.set(Double(offset), forKey: key + "-offset")
+    } else if defaults.object(forKey: key + "-offset") != nil {
+      defaults.removeObject(forKey: key + "-offset")
     }
   }
 
-  func getLatestSeenStatus(for client: MastodonClient, filter: String) -> [String]? {
-    if filter == "Home" {
-      UserDefaults.standard.array(forKey: "timeline-last-seen-\(client.id)") as? [String]
-    } else {
-      UserDefaults.standard.array(forKey: "timeline-last-seen-\(client.id)-\(filter)") as? [String]
-    }
+  nonisolated static func position(client: String, filter: String) -> (ids: [String], offset: CGFloat) {
+    let key = positionKey(client: client, filter: filter)
+    let defaults = UserDefaults.standard
+    return (defaults.stringArray(forKey: key) ?? [], CGFloat(defaults.double(forKey: key + "-offset")))
   }
 }
 
 // MARK: - Encoding helpers
 
 private extension TimelineCache {
-  var maxCachedStatuses: Int { 800 }
-
   private func prepareItemsForCaching(_ items: [TimelineItem]) -> [CachedTimelineItem] {
-    limitedItems(items, limit: maxCachedStatuses).map { item in
+    items.map { item in
       switch item {
       case .status(let status):
         return CachedTimelineItem(kind: .status, status: status, gap: nil)
@@ -136,26 +140,31 @@ private extension TimelineCache {
       }
     }
   }
+}
 
-  private func limitedItems(_ items: [TimelineItem], limit: Int) -> [TimelineItem] {
+extension TimelineCache {
+  nonisolated static func limitedItems(
+    _ items: [TimelineItem], limit: Int, anchorId: String?
+  ) -> [TimelineItem] {
     guard limit > 0 else { return [] }
-
+    // Keep room for older posts below the reader, even past the first 800 statuses.
+    var start = 0
+    if items.count > limit, let anchorId,
+      let anchor = items.firstIndex(where: { $0.id == anchorId })
+    {
+      start = max(0, min(items.count - limit, anchor + 1 - limit + min(15, limit / 4)))
+    }
     var collected: [TimelineItem] = []
     var statusCount = 0
-
-    for item in items {
-      switch item {
-      case .status:
-        guard statusCount < limit else { continue }
-        collected.append(item)
+    for item in items.dropFirst(start) {
+      if item.status != nil {
         statusCount += 1
-      case .gap:
-        guard statusCount > 0 else { continue }
-        collected.append(item)
-        if statusCount >= limit { return collected }
+      } else if collected.isEmpty {
+        continue
       }
+      collected.append(item)
+      if statusCount == limit { break }
     }
-
     return collected
   }
 }

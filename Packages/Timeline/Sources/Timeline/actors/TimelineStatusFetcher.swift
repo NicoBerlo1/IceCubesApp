@@ -3,9 +3,12 @@ import Models
 import NetworkClient
 
 nonisolated protocol TimelineStatusFetching: Sendable {
-  func fetchFirstPage(
+  func fetchPage(
     client: MastodonClient?,
-    timeline: TimelineFilter
+    timeline: TimelineFilter,
+    gap: TimelineGap?,
+    direction: TimelineGap.Direction,
+    limit: Int
   ) async throws -> [Status]
   func fetchNewPages(
     client: MastodonClient?,
@@ -26,15 +29,13 @@ enum StatusFetcherError: Error {
 }
 
 struct TimelineStatusFetcher: TimelineStatusFetching {
-  func fetchFirstPage(client: MastodonClient?, timeline: TimelineFilter) async throws -> [Status] {
+  func fetchPage(
+    client: MastodonClient?, timeline: TimelineFilter, gap: TimelineGap?,
+    direction: TimelineGap.Direction, limit: Int
+  ) async throws -> [Status] {
     guard let client = client else { throw StatusFetcherError.noClientAvailable }
     return try await client.get(
-      endpoint: timeline.endpoint(
-        sinceId: nil,
-        maxId: nil,
-        minId: nil,
-        offset: 0,
-        limit: 50))
+      endpoint: timeline.pageEndpoint(gap: gap, direction: direction, limit: limit))
   }
 
   func fetchNewPages(client: MastodonClient?, timeline: TimelineFilter, minId: String, maxPages: Int)

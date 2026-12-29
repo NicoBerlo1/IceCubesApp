@@ -93,6 +93,17 @@ public enum TimelineFilter: Hashable, Equatable, Identifiable, Sendable {
     }
   }
 
+  var supportsProgressiveReading: Bool {
+    switch self {
+    case .home, .local, .federated, .list, .tagGroup, .link, .hashtag(_, nil):
+      true
+    case .remoteLocal(_, let filter):
+      filter != .trending
+    default:
+      false
+    }
+  }
+
   public nonisolated var title: String {
     switch self {
     case .latest:
@@ -191,6 +202,15 @@ public enum TimelineFilter: Hashable, Equatable, Identifiable, Sendable {
     }
   }
 
+  func pageEndpoint(gap: TimelineGap?, direction: TimelineGap.Direction, limit: Int) -> Endpoint {
+    let lowerBound = gap.flatMap { $0.sinceId.isEmpty ? nil : $0.sinceId }
+    return endpoint(
+      sinceId: direction == .older ? lowerBound : nil,
+      maxId: gap?.maxId,
+      minId: direction == .newer ? lowerBound : nil,
+      offset: 0, limit: limit)
+  }
+
   public func endpoint(
     sinceId: String?,
     maxId: String?,
@@ -221,9 +241,9 @@ public enum TimelineFilter: Hashable, Equatable, Identifiable, Sendable {
     case .home: return Timelines.home(sinceId: sinceId, maxId: maxId, minId: minId, limit: limit)
     case .trending: return Trends.statuses(offset: offset)
     case let .link(url, _):
-      return Timelines.link(url: url, sinceId: sinceId, maxId: maxId, minId: minId)
+      return Timelines.link(url: url, sinceId: sinceId, maxId: maxId, minId: minId, limit: limit)
     case let .list(list):
-      return Timelines.list(listId: list.id, sinceId: sinceId, maxId: maxId, minId: minId)
+      return Timelines.list(listId: list.id, sinceId: sinceId, maxId: maxId, minId: minId, limit: limit)
     case let .hashtag(tag, accountId):
       if let accountId {
         return Accounts.statuses(
@@ -235,16 +255,13 @@ public enum TimelineFilter: Hashable, Equatable, Identifiable, Sendable {
           excludeReblogs: false,
           pinned: nil)
       } else {
-        return Timelines.hashtag(tag: tag, additional: nil, maxId: maxId, minId: minId)
+        return Timelines.hashtag(
+          tag: tag, additional: nil, maxId: maxId, minId: minId, sinceId: sinceId, limit: limit)
       }
     case let .tagGroup(_, tags, _):
-      var tags = tags
-      if !tags.isEmpty {
-        let tag = tags.removeFirst()
-        return Timelines.hashtag(tag: tag, additional: tags, maxId: maxId, minId: minId)
-      } else {
-        return Timelines.hashtag(tag: "", additional: tags, maxId: maxId, minId: minId)
-      }
+      return Timelines.hashtag(
+        tag: tags.first ?? "", additional: Array(tags.dropFirst()), maxId: maxId,
+        minId: minId, sinceId: sinceId, limit: limit)
     }
   }
 }

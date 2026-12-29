@@ -130,10 +130,13 @@ public struct TimelineView: View {
         }
       }
 
+      if viewModel.timeline == timeline {
+        viewModel.resumeReading()
+      }
       viewModel.timeline = timeline
     }
     .onDisappear {
-      viewModel.saveMarker()
+      viewModel.pauseReading()
     }
     .refreshable {
       SoundEffectManager.shared.playSound(.pull)
@@ -213,7 +216,7 @@ public struct TimelineView: View {
         }
       case .background:
         wasBackgrounded = true
-        viewModel.saveMarker()
+        viewModel.pauseReading()
 
       default:
         break

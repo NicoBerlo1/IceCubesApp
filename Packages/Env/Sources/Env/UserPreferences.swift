@@ -75,6 +75,7 @@ import SwiftUI
     
     @AppStorage("stream_home_timeline") public var streamHomeTimeline: Bool = false
     @AppStorage("full_timeline_fetch") public var fullTimelineFetch: Bool = false
+    @AppStorage("progressive_timeline_page_size") public var progressiveTimelinePageSize: Int = 0
 
     // Notifications
     @AppStorage("notifications-truncate-status-content")
@@ -383,6 +384,12 @@ import SwiftUI
     }
   }
 
+  public var progressiveTimelinePageSize: Int {
+    didSet {
+      storage.progressiveTimelinePageSize = progressiveTimelinePageSize
+    }
+  }
+
   // Notifications
   public var notificationsTruncateStatusContent: Bool {
     didSet {
@@ -570,6 +577,7 @@ import SwiftUI
     notificationsTruncateStatusContent = storage.notificationsTruncateStatusContent
     streamHomeTimeline = storage.streamHomeTimeline
     fullTimelineFetch = storage.fullTimelineFetch
+    progressiveTimelinePageSize = storage.progressiveTimelinePageSize
   }
 }
 

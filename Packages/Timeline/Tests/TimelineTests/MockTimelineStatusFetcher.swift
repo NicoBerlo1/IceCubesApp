@@ -13,8 +13,15 @@ actor MockTimelineStatusFetcher: TimelineStatusFetching {
     self.nextPages = nextPages
   }
 
-  func fetchFirstPage(client: MastodonClient?, timeline: TimelineFilter) async throws -> [Status] {
-    firstPage
+  func fetchPage(
+    client: MastodonClient?, timeline: TimelineFilter, gap: TimelineGap?,
+    direction: TimelineGap.Direction, limit: Int
+  ) async throws -> [Status] {
+    if let gap {
+      return try await fetchNextPage(
+        client: client, timeline: timeline, lastId: gap.maxId, offset: 0)
+    }
+    return firstPage
   }
 
   func fetchNewPages(

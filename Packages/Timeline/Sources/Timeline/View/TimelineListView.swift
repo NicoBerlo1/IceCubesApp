@@ -59,11 +59,17 @@ struct TimelineListView: View {
         .scrollContentBackground(.hidden)
         .background(theme.primaryBackgroundColor)
       #endif
-      .onChange(of: viewModel.scrollToId) { _, newValue in
-        if let newValue {
-          proxy.scrollTo(newValue, anchor: .top)
-          viewModel.scrollToId = nil
+      .task(id: viewModel.scrollTarget) {
+        guard let target = viewModel.scrollTarget else { return }
+        await Task.yield()
+        guard !Task.isCancelled else { return }
+        if !viewModel.viewport.restore(target) {
+          proxy.scrollTo(target.id, anchor: .top)
+          await Task.yield()
+          guard !Task.isCancelled else { return }
+          _ = viewModel.viewport.restore(target)
         }
+        viewModel.scrollTarget = nil
       }
       .onChange(of: scrollToIdAnimated) { _, newValue in
         if let newValue {

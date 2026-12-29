@@ -29,5 +29,7 @@ public protocol StatusesFetcher: Sendable {
 
 @MainActor
 public protocol GapLoadingFetcher: StatusesFetcher {
-  func loadGap(gap: TimelineGap) async
+  var progressivePageSize: Int? { get }
+  var viewport: TimelineViewport { get }
+  func loadGap(gap: TimelineGap, direction: TimelineGap.Direction) async
 }

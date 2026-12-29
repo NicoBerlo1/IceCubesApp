@@ -24,6 +24,8 @@ public enum TimelineItem: Identifiable, Equatable, Sendable {
 }
 
 public struct TimelineGap: Identifiable, Equatable, Sendable {
+  public enum Direction: Sendable { case older, newer }
+
   public let id: String
   public let sinceId: String
   public let maxId: String

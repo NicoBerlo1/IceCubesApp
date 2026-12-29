@@ -122,12 +122,14 @@ actor TimelineDatasource {
     items.append(contentsOf: statuses.map { .status($0) })
   }
 
-  func insert(_ status: Status, at index: Int) {
-    items.insert(.status(status), at: index)
+  func appendPage(_ statuses: [Status], after lastId: String) -> Bool {
+    guard items.last?.id == lastId else { return false }
+    append(contentOf: statuses)
+    return true
   }
 
-  func insert(contentOf statuses: [Status], at index: Int) {
-    items.insert(contentsOf: statuses.map { .status($0) }, at: index)
+  func insert(_ status: Status, at index: Int) {
+    items.insert(.status(status), at: index)
   }
 
   func remove(after status: Status, safeOffset: Int) {
@@ -153,22 +155,28 @@ actor TimelineDatasource {
 
   // MARK: - Gap Operations
 
-  func insertGap(_ gap: TimelineGap, at index: Int) {
-    items.insert(.gap(gap), at: index)
+  func prepend(_ newItems: [TimelineItem], above latestId: String) -> Bool {
+    guard items.first(where: { $0.status != nil })?.id == latestId else { return false }
+    items.insert(contentsOf: newItems, at: 0)
+    return true
   }
 
-  func replaceGap(id: String, with statuses: [Status]) {
-    guard let gapIndex = findGapIndex(id: id) else { return }
-    items.remove(at: gapIndex)
-    items.insert(contentsOf: statuses.map { .status($0) }, at: gapIndex)
+  func replaceGap(id: String, with replacement: [TimelineItem]) -> Bool {
+    guard let index = findGapIndex(id: id), case .gap(let gap) = items[index],
+      gap.isLoading
+    else { return false }
+    items.replaceSubrange(index...index, with: replacement)
+    return true
   }
 
-  func updateGapLoadingState(id: String, isLoading: Bool) {
+  @discardableResult
+  func updateGapLoadingState(id: String, isLoading: Bool) -> Bool {
     guard let gapIndex = findGapIndex(id: id),
-      case .gap(var gap) = items[gapIndex]
-    else { return }
+      case .gap(var gap) = items[gapIndex], gap.isLoading != isLoading
+    else { return false }
     gap.isLoading = isLoading
     items[gapIndex] = .gap(gap)
+    return true
   }
 
   // MARK: - Private Helpers

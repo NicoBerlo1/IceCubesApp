@@ -274,12 +274,24 @@ struct SettingsTabs: View {
   private var timelineFetchSection: some View {
     @Bindable var preferences = preferences
     return Section {
-      Toggle(isOn: $preferences.fullTimelineFetch) {
-        Label("Full timeline fetch", systemImage: "arrow.triangle.2.circlepath")
-          .symbolVariant(preferences.fullTimelineFetch ? .none : .slash)
+      Picker("Progressive reading", selection: $preferences.progressiveTimelinePageSize) {
+        Text("Off").tag(0)
+        Text("20").tag(20)
+        Text("40").tag(40)
+      }
+      .pickerStyle(.menu)
+      if preferences.progressiveTimelinePageSize == 0 {
+        Toggle(isOn: $preferences.fullTimelineFetch) {
+          Label("Full timeline fetch", systemImage: "arrow.triangle.2.circlepath")
+            .symbolVariant(preferences.fullTimelineFetch ? .none : .slash)
+        }
       }
     } footer: {
-      Text("Fetches all new timeline posts (up to 800) instead of only the latest 40 + manually loading the gap.")
+      if preferences.progressiveTimelinePageSize == 0 {
+        Text("Fetches all new timeline posts (up to 800) instead of only the latest 40 + manually loading the gap.")
+      } else {
+        Text("Resume at the last post read. ↑ loads newer posts, ↓ loads older posts.")
+      }
     }
     #if !os(visionOS)
       .listRowBackground(theme.primaryBackgroundColor)

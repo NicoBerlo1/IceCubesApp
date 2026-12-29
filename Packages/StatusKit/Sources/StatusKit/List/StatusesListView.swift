@@ -95,12 +95,19 @@ public struct StatusesListView<Fetcher>: View where Fetcher: StatusesFetcher {
             .onDisappear {
               fetcher.statusDidDisappear(status: status)
             }
+            .background {
+              if let loader = fetcher as? GapLoadingFetcher, loader.progressivePageSize != nil {
+                TimelineRowMarker(viewport: loader.viewport, id: status.id)
+              }
+            }
 
           case .gap(let gap):
             ZStack {
               if let gapLoader = fetcher as? GapLoadingFetcher {
-                TimelineGapView(gap: gap) {
-                  await gapLoader.loadGap(gap: gap)
+                TimelineGapView(
+                  gap: gap, isProgressive: gapLoader.progressivePageSize != nil && !gap.sinceId.isEmpty
+                ) { direction in
+                  await gapLoader.loadGap(gap: gap, direction: direction)
                 }
               }
             }
