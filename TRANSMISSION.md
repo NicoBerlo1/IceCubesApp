@@ -1,6 +1,15 @@
 # Ice Cubes — reprise du 29 décembre 2026
 
-**Prochaine étape** — Obtenir un aperçu iPhone interactif de la lecture progressive et des sondages à partir des sources SwiftUI existantes. Vérifier ensuite sur iOS que le fil conserve sa position. Les changements sont déjà intégrés. Aucune compilation iOS ni validation visuelle n’a encore abouti.
+**Prochaine étape** — Lancer l’aperçu iPhone en donnant au compilateur le chemin absolu du seul fichier [TimelinePreview.swift](Previews/Timeline/TimelinePreview.swift). Après le test du fil, lancer séparément [PollPreview.swift](Previews/Polls/PollPreview.swift). Chaque fichier contient sa propre entrée `@main` et importe uniquement SwiftUI. Compiler les deux ensemble provoquerait un conflit.
+
+## Aperçus autonomes
+
+Le projet complet a dépassé la mémoire disponible lors du premier essai. Le suivant a échoué sur `import Account`. Le paquet existe dans le dépôt, mais le compilateur de l’aperçu ignore les dépendances Swift Package Manager. Limiter la compilation à un seul fichier évite ces deux problèmes de périmètre. Si la copie locale date du premier essai, récupérer la dernière version de `perso/ice-cubes` avant de chercher les fichiers.
+
+1. **Fil** — Compiler `Previews/Timeline/TimelinePreview.swift`. Il manque 87 messages entre 100 et 188. Par 20, toucher ↑ ou « Afficher plus » doit ajouter 101 à 120. Toucher ensuite ↓ doit ajouter 168 à 187. Il reste 47 messages à charger. Passer à 40, terminer le chargement et vérifier que les 89 messages se suivent de 188 à 100.
+2. **Sondages** — Compiler `Previews/Polls/PollPreview.swift`. Choisir deux réponses en mode multiple, voter puis clore le sondage. Les deux coches doivent rester visibles même si la dernière réponse simulée omet les choix. Recommencer en choix simple, sélectionner une réponse puis clore sans voter. Aucune coche de confirmation ne doit apparaître.
+
+Les deux fichiers reprennent la logique de pagination et de vote avec des données locales, un affichage allégé et des actions synchrones. Ce sont des extraits autonomes de la version `33068e2`. Les évolutions du code de l’application ne s’y répercutent pas automatiquement. Ces essais ne couvrent ni le réseau Mastodon, ni la persistance, ni la restauration de position UIKit, ni les notifications d’observation du modèle natif. L’analyse syntaxique est passée. La compilation SwiftUI et le rendu restent à vérifier.
 
 ## Retrouver la bonne version
 
